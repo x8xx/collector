@@ -8,6 +8,7 @@
 - **柔軟なデータ抽出**: テキスト、HTML、属性値、href、srcなど様々な形式に対応
 - **自動/手動スクレイピング**: ページ読み込み時の自動実行または手動実行を選択可能
 - **サーバー連携**: 収集したデータをAPIサーバーに送信
+- **Health Check**: サーバーとの接続状態を監視（指数バックオフ対応）
 
 ## ディレクトリ構造
 
@@ -22,7 +23,12 @@ collctor/
 │   │   ├── popup.js
 │   │   └── popup.css
 │   └── icons/           # アイコン（要追加）
-└── README.md
+├── server/              # APIサーバー (Go + Gin)
+│   ├── main.go
+│   ├── go.mod
+│   └── go.sum
+├── README.md
+└── claude.md
 ```
 
 ## インストール方法
@@ -33,6 +39,15 @@ collctor/
 2. 「デベロッパーモード」を有効にする
 3. 「パッケージ化されていない拡張機能を読み込む」をクリック
 4. `extension` ディレクトリを選択
+
+### サーバー
+
+```bash
+cd server
+go run main.go
+```
+
+ポート3000で起動します。
 
 ## 使い方
 
@@ -61,8 +76,26 @@ collctor/
 
 ## API仕様
 
-拡張機能は以下の形式でデータをPOSTします:
+### Health Check
 
+```
+GET /api/v1/health
+```
+
+レスポンス:
+```json
+{
+  "status": "ok"
+}
+```
+
+### データ収集
+
+```
+POST /api/collect
+```
+
+リクエスト:
 ```json
 {
   "url": "https://example.com/page",
@@ -80,7 +113,7 @@ collctor/
 ### 必要な環境
 
 - Chrome / Chromium系ブラウザ
-- Node.js（サーバー開発時）
+- Go 1.21以上
 
 ### デバッグ
 
