@@ -27,6 +27,10 @@ collctor/
 │   ├── main.go
 │   ├── go.mod
 │   └── go.sum
+├── db/                  # データベース
+│   └── init/            # 初期化SQL
+│       └── 001_create_tables.sql
+├── docker-compose.yml   # Docker設定
 ├── README.md
 └── claude.md
 ```
@@ -39,6 +43,21 @@ collctor/
 2. 「デベロッパーモード」を有効にする
 3. 「パッケージ化されていない拡張機能を読み込む」をクリック
 4. `extension` ディレクトリを選択
+
+### データベース
+
+```bash
+docker compose up -d
+```
+
+PostgreSQL 18がポート5432で起動します。
+
+接続情報:
+- Host: localhost
+- Port: 5432
+- User: collector
+- Password: collector
+- Database: collector
 
 ### サーバー
 
@@ -114,6 +133,7 @@ POST /api/collect
 
 - Chrome / Chromium系ブラウザ
 - Go 1.21以上
+- Docker / Docker Compose
 
 ### デバッグ
 
