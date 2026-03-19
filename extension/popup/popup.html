@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collector</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Collector</h1>
+      <span id="domain" class="domain"></span>
+    </header>
+
+    <section id="profile-section">
+      <div id="no-profile" class="message">
+        <p>このサイトのプロファイルがありません</p>
+        <button id="create-profile" class="btn primary">プロファイル作成</button>
+      </div>
+
+      <div id="has-profile" class="hidden">
+        <div class="fields-list" id="fields-list"></div>
+        <div class="actions">
+          <button id="scrape-btn" class="btn primary">スクレイピング実行</button>
+          <button id="edit-profile" class="btn">編集</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="editor-section" class="hidden">
+      <h2>プロファイル編集</h2>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="auto-scrape">
+          自動スクレイピング
+        </label>
+      </div>
+
+      <div id="fields-editor"></div>
+
+      <button id="add-field" class="btn">+ フィールド追加</button>
+
+      <div class="actions">
+        <button id="save-profile" class="btn primary">保存</button>
+        <button id="cancel-edit" class="btn">キャンセル</button>
+      </div>
+    </section>
+
+    <section id="settings-section">
+      <details>
+        <summary>設定</summary>
+        <div class="form-group">
+          <label for="server-url">サーバーURL</label>
+          <input type="url" id="server-url" placeholder="http://localhost:3000/api/collect">
+        </div>
+        <button id="save-settings" class="btn">設定を保存</button>
+      </details>
+    </section>
+
+    <div id="status" class="status hidden"></div>
+  </div>
+
+  <template id="field-template">
+    <div class="field-item">
+      <input type="text" class="field-name" placeholder="フィールド名">
+      <input type="text" class="field-selector" placeholder="CSSセレクタ">
+      <select class="field-extract-type">
+        <option value="text">テキスト</option>
+        <option value="html">HTML</option>
+        <option value="attribute">属性</option>
+        <option value="href">href</option>
+        <option value="src">src</option>
+      </select>
+      <input type="text" class="field-attribute hidden" placeholder="属性名">
+      <label><input type="checkbox" class="field-multiple"> 複数</label>
+      <button class="btn-icon preview-btn" title="プレビュー">👁</button>
+      <button class="btn-icon remove-btn" title="削除">×</button>
+    </div>
+  </template>
+
+  <script src="popup.js"></script>
+</body>
+</html>
