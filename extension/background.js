@@ -1,6 +1,5 @@
 // Collector - Background Service Worker
 
-const DEFAULT_SERVER_URL = 'http://localhost:3000/api/v1/collector';
 const DEFAULT_BASE_URL = 'http://localhost:3000';
 
 // Health Check設定
@@ -17,7 +16,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (!profiles) {
     await chrome.storage.local.set({
       profiles: {},
-      serverUrl: DEFAULT_SERVER_URL
+      serverUrl: DEFAULT_BASE_URL
     });
   }
   startHealthCheck();
@@ -60,12 +59,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
   }
+
+  if (message.type === 'UPLOAD_IMAGE') {
+    uploadImage(message.imageUrl, message.profile, message.filename, message.isAvatar, message.identifier)
+      .then(result => sendResponse({ success: true, result }))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
 });
 
 // スクレイピングデータをサーバーに送信
 async function handleScrapeData(data, tab) {
   const { serverUrl } = await chrome.storage.local.get('serverUrl');
-  const url = serverUrl || DEFAULT_SERVER_URL;
+  const baseUrl = serverUrl || DEFAULT_BASE_URL;
 
   const payload = {
     url: tab.url,
@@ -74,7 +80,7 @@ async function handleScrapeData(data, tab) {
     data: data
   };
 
-  const response = await fetch(url, {
+  const response = await fetch(`${baseUrl}/api/v1/collect`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
@@ -122,7 +128,8 @@ async function saveProfile(domain, profile) {
 // 収集データをサーバーに送信
 async function sendCollectedData(data) {
   const { serverUrl } = await chrome.storage.local.get('serverUrl');
-  const url = serverUrl || DEFAULT_SERVER_URL;
+  const baseUrl = serverUrl || DEFAULT_BASE_URL;
+  const url = `${baseUrl}/api/v1/collect`;
 
   const response = await fetch(url, {
     method: 'POST',
@@ -137,6 +144,76 @@ async function sendCollectedData(data) {
   }
 
   return await response.json();
+}
+
+// 画像をアップロード
+async function uploadImage(imageUrl, profile, filename, isAvatar = false, identifier = null) {
+  const { serverUrl } = await chrome.storage.local.get('serverUrl');
+  const baseUrl = serverUrl || DEFAULT_BASE_URL;
+  const uploadUrl = `${baseUrl}/api/v1/upload`;
+  const collectUrl = `${baseUrl}/api/v1/collect`;
+
+  // 画像をfetch
+  const imageResponse = await fetch(imageUrl);
+  if (!imageResponse.ok) {
+    throw new Error(`Failed to fetch image: ${imageResponse.status}`);
+  }
+
+  const blob = await imageResponse.blob();
+  const ext = getExtensionFromMimeType(blob.type);
+  // アバターはavatar/配下に保存
+  const objectPath = isAvatar ? `avatar/${filename}${ext}` : `${filename}${ext}`;
+
+  // FormDataを作成
+  const formData = new FormData();
+  formData.append('file', blob, objectPath);
+  formData.append('profile', profile);
+  formData.append('path', objectPath);
+
+  // アップロード
+  const uploadResponse = await fetch(uploadUrl, {
+    method: 'POST',
+    body: formData
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(`Failed to upload: ${uploadResponse.status}`);
+  }
+
+  const uploadResult = await uploadResponse.json();
+
+  // アバター以外はcollectにもPOST
+  if (!isAvatar) {
+    const collectResponse = await fetch(collectUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        identifier: identifier || filename,
+        data: objectPath,
+        format: 'file',
+        profile: profile
+      })
+    });
+
+    if (!collectResponse.ok) {
+      throw new Error(`Failed to collect: ${collectResponse.status}`);
+    }
+  }
+
+  return uploadResult;
+}
+
+// MIMEタイプから拡張子を取得
+function getExtensionFromMimeType(mimeType) {
+  const map = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/gif': '.gif',
+    'image/webp': '.webp',
+  };
+  return map[mimeType] || '.bin';
 }
 
 // Health Check開始

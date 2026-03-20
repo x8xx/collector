@@ -4,94 +4,75 @@
 
 ## 機能
 
-- **プロファイルベースのスクレイピング**: サイトごとにCSSセレクタを定義してデータを収集
-- **柔軟なデータ抽出**: テキスト、HTML、属性値、href、srcなど様々な形式に対応
-- **自動/手動スクレイピング**: ページ読み込み時の自動実行または手動実行を選択可能
-- **サーバー連携**: 収集したデータをAPIサーバーに送信
+- **コードベースプロファイル**: サイトごとにJavaScriptでスクレイピングロジックを定義
+- **自動データ収集**: ツイートのテキスト、画像、ユーザー情報を自動収集
+- **画像保存**: MinIO（S3互換）に画像を自動アップロード
+- **サーバー連携**: 収集したデータをAPIサーバー経由でPostgreSQLに保存
 - **Health Check**: サーバーとの接続状態を監視（指数バックオフ対応）
 
 ## ディレクトリ構造
 
 ```
 collctor/
-├── extension/           # Chrome拡張機能
-│   ├── manifest.json    # 拡張機能の設定
-│   ├── background.js    # Service Worker
-│   ├── content.js       # コンテンツスクリプト
-│   ├── popup/           # ポップアップUI
-│   │   ├── popup.html
-│   │   ├── popup.js
-│   │   └── popup.css
-│   └── icons/           # アイコン（要追加）
-├── server/              # APIサーバー (Go + Gin)
+├── extension/              # Chrome拡張機能
+│   ├── manifest.json       # 拡張機能の設定
+│   ├── background.js       # Service Worker（通信、アップロード）
+│   ├── content.js          # コンテンツスクリプト
+│   ├── profiles/           # サイト別プロファイル
+│   │   └── twitter.com/
+│   │       └── profile.js
+│   └── popup/              # ポップアップUI
+│       ├── popup.html
+│       ├── popup.js
+│       └── popup.css
+├── server/                 # APIサーバー (Go + Gin)
 │   ├── main.go
 │   ├── go.mod
-│   └── go.sum
-├── db/                  # データベース
-│   └── init/            # 初期化SQL
+│   └── Dockerfile
+├── db/                     # データベース
+│   └── init/
 │       └── 001_create_tables.sql
-├── docker-compose.yml   # Docker設定
+├── docker-compose.yml      # Docker設定
 ├── README.md
-└── claude.md
+└── CLAUDE.md
 ```
 
-## インストール方法
+## セットアップ
 
-### Chrome拡張機能
+### 1. サービス起動
+
+```bash
+docker compose up -d --build
+```
+
+以下のサービスが起動します：
+- **API Server**: http://localhost:3000
+- **PostgreSQL**: localhost:5432
+- **MinIO API**: http://localhost:9000
+- **MinIO Console**: http://localhost:9001
+
+### 2. Chrome拡張機能のインストール
 
 1. Chromeで `chrome://extensions/` を開く
 2. 「デベロッパーモード」を有効にする
 3. 「パッケージ化されていない拡張機能を読み込む」をクリック
 4. `extension` ディレクトリを選択
 
-### データベース
-
-```bash
-docker compose up -d
-```
-
-PostgreSQL 18がポート5432で起動します。
-
-接続情報:
-- Host: localhost
-- Port: 5432
-- User: collector
-- Password: collector
-- Database: collector
-
-### サーバー
-
-```bash
-cd server
-go run main.go
-```
-
-ポート3000で起動します。
-
 ## 使い方
 
-### プロファイルの作成
+### Twitter/X でのデータ収集
 
-1. 収集したいサイトを開く
+1. https://x.com を開く
 2. 拡張機能のアイコンをクリック
-3. 「プロファイル作成」をクリック
-4. フィールドを追加:
-   - **フィールド名**: データの識別名
-   - **CSSセレクタ**: 取得する要素のセレクタ
-   - **抽出タイプ**: text / html / attribute / href / src
-   - **複数**: 複数要素を配列として取得する場合はチェック
-5. 「保存」をクリック
+3. 「twitter.com」プロファイルをONにする
+4. 自動的にツイートが収集され、サーバーに送信される
 
-### スクレイピングの実行
+### 収集されるデータ
 
-- **手動実行**: ポップアップの「スクレイピング実行」ボタンをクリック
-- **自動実行**: プロファイル編集で「自動スクレイピング」にチェック
-
-### サーバー設定
-
-ポップアップの「設定」からサーバーURLを設定できます。
-
-デフォルト: `http://localhost:3000/api/collect`
+- ツイートID、テキスト、URL、タイムスタンプ
+- ユーザー名、ハンドル
+- 画像（MinIOにアップロード）
+- アバター画像（MinIOの`avatar/`配下に保存）
 
 ## API仕様
 
@@ -101,52 +82,78 @@ go run main.go
 GET /api/v1/health
 ```
 
-レスポンス:
-```json
-{
-  "status": "ok"
-}
-```
-
 ### データ収集
 
 ```
-POST /api/v1/collector
-```
+POST /api/v1/collect
+Content-Type: application/json
 
-リクエスト:
-```json
 {
-  "identifier": "unique-id-123",
+  "identifier": "1234567890",
   "data": "収集したデータ",
   "format": "raw",
-  "profile": "example.com"
+  "profile": "twitter.com"
 }
 ```
 
-レスポンス:
-```json
-{
-  "id": 1,
-  "message": "Data collected successfully"
-}
+- `format`: `raw` | `url` | `file`
+
+### ファイルアップロード
+
+```
+POST /api/v1/upload
+Content-Type: multipart/form-data
+
+file: (binary)
+profile: twitter.com
+path: 1234567890_0.jpg
 ```
 
-- `format`: `raw` または `url`
+## データベース
+
+```bash
+# 接続
+psql -h localhost -p 5432 -U collector -d collector
+
+# データ確認
+SELECT * FROM collected_items ORDER BY created_at DESC LIMIT 10;
+
+# ツイートID別に確認
+SELECT * FROM collected_items WHERE identifier = '1234567890';
+```
+
+## MinIO
+
+Console: http://localhost:9001
+- User: collector
+- Password: collector
+
+ストレージ構造:
+```
+twitter.com/              # バケット
+├── 1234567890_0.jpg     # ツイート画像
+└── avatar/
+    └── username.jpg     # アバター画像
+```
 
 ## 開発
 
 ### 必要な環境
 
 - Chrome / Chromium系ブラウザ
-- Go 1.21以上
 - Docker / Docker Compose
 
 ### デバッグ
 
-- Background Script: `chrome://extensions/` → 「Service Worker」リンクをクリック
-- Content Script: 対象ページの開発者ツールで確認
+- Background Script: `chrome://extensions/` → 「Service Worker」リンク
+- Content Script: 対象ページの開発者ツール
 - Popup: ポップアップを右クリック → 「検証」
+
+### 新しいプロファイルの追加
+
+1. `extension/profiles/{domain}/profile.js` を作成
+2. `manifest.json` の `content_scripts` に追加
+3. 拡張機能をリロード
 
 ## ライセンス
 

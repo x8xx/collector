@@ -1,4 +1,4 @@
-CREATE TYPE format_type AS ENUM ('raw', 'url');
+CREATE TYPE format_type AS ENUM ('raw', 'url', 'file');
 
 CREATE TABLE collected_items (
     id SERIAL PRIMARY KEY,
