@@ -25,9 +25,10 @@ Webスクレイピング基盤システム。Chrome拡張機能でデータを�
    - モジュール: `github.com/x8xx/collector/server`
    - エンドポイント:
      - `GET /api/v1/health`: ヘルスチェック
+     - `POST /api/v1/collector`: データ収集
 
 3. **データベース** (`db/`)
-   - PostgreSQL 16 (Docker)
+   - PostgreSQL 18 (Docker)
    - 接続情報: `collector:collector@localhost:5432/collector`
 
 ## プロファイル仕様
@@ -72,6 +73,7 @@ Chrome拡張がサーバーの状態を監視する機能。
 | カラム | 型 | 説明 |
 |--------|------|------|
 | id | SERIAL | 主キー |
+| identifier | VARCHAR(255) | データ識別子 |
 | data | TEXT | 収集したデータ |
 | format | ENUM('raw', 'url') | データ形式 |
 | profile | VARCHAR(255) | プロファイル名 |
@@ -86,7 +88,6 @@ Chrome拡張がサーバーの状態を監視する機能。
 
 ## 今後の実装予定
 
-- [ ] データ収集エンドポイントの実装 (`POST /api/collect`)
 - [ ] プロファイルのインポート/エクスポート
 - [ ] スクレイピング結果のプレビュー機能
 - [ ] スケジューリング機能

@@ -2,6 +2,7 @@ CREATE TYPE format_type AS ENUM ('raw', 'url');
 
 CREATE TABLE collected_items (
     id SERIAL PRIMARY KEY,
+    identifier VARCHAR(255) NOT NULL,
     data TEXT NOT NULL,
     format format_type NOT NULL DEFAULT 'raw',
     profile VARCHAR(255) NOT NULL,

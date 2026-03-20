@@ -111,21 +111,28 @@ GET /api/v1/health
 ### データ収集
 
 ```
-POST /api/collect
+POST /api/v1/collector
 ```
 
 リクエスト:
 ```json
 {
-  "url": "https://example.com/page",
-  "title": "ページタイトル",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "data": {
-    "fieldName1": "value1",
-    "fieldName2": ["value2", "value3"]
-  }
+  "identifier": "unique-id-123",
+  "data": "収集したデータ",
+  "format": "raw",
+  "profile": "example.com"
 }
 ```
+
+レスポンス:
+```json
+{
+  "id": 1,
+  "message": "Data collected successfully"
+}
+```
+
+- `format`: `raw` または `url`
 
 ## 開発
 
