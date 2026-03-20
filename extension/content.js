@@ -1,91 +1,89 @@
 // Collector - Content Script
 
-(async function() {
-  // 現在のページのプロファイルを取得
-  const response = await chrome.runtime.sendMessage({
-    type: 'GET_PROFILE',
-    url: window.location.href
-  });
+// プロファイルレジストリ
+if (typeof window.CollectorProfiles === 'undefined') {
+  window.CollectorProfiles = {};
+}
 
-  if (!response.success || !response.profile) {
-    return; // このサイトのプロファイルがない場合は何もしない
-  }
+// ページ読み込み時にアクティブなプロファイルをクリア（OFFにリセット）
+chrome.storage.local.remove('activeProfile');
 
-  const profile = response.profile;
-
-  // 自動スクレイピングが有効な場合
-  if (profile.autoScrape) {
-    await scrapeWithProfile(profile);
-  }
-})();
-
-// ポップアップからの手動スクレイピング指示を受信
+// ポップアップからのメッセージを受信
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.type === 'MANUAL_SCRAPE') {
-    scrapeWithProfile(message.profile)
+  if (message.type === 'GET_AVAILABLE_PROFILES') {
+    const profiles = getAvailableProfiles();
+    sendResponse({ success: true, profiles });
+    return true;
+  }
+
+  if (message.type === 'RUN_PROFILE_SCRAPE') {
+    runProfileScrape(message.profileName)
       .then(data => sendResponse({ success: true, data }))
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
   }
 
-  if (message.type === 'PREVIEW_SELECTOR') {
-    const elements = document.querySelectorAll(message.selector);
-    const results = Array.from(elements).map(el => ({
-      text: el.textContent?.trim().slice(0, 100),
-      tag: el.tagName.toLowerCase()
-    }));
-    sendResponse({ success: true, count: elements.length, results });
+  if (message.type === 'STOP_PROFILE') {
+    stopProfile(message.profileName);
+    sendResponse({ success: true });
     return true;
   }
 });
 
-// プロファイルに基づいてスクレイピングを実行
-async function scrapeWithProfile(profile) {
-  const data = {};
+// プロファイルを停止
+function stopProfile(profileName) {
+  const profile = window.CollectorProfiles[profileName];
+  if (profile && profile.stop) {
+    profile.stop();
+  }
+}
 
-  for (const field of profile.fields) {
-    try {
-      const elements = document.querySelectorAll(field.selector);
+// 現在のページで利用可能なプロファイルを取得
+function getAvailableProfiles() {
+  const availableProfiles = [];
 
-      if (field.multiple) {
-        data[field.name] = Array.from(elements).map(el => extractValue(el, field));
-      } else {
-        const el = elements[0];
-        data[field.name] = el ? extractValue(el, field) : null;
-      }
-    } catch (error) {
-      console.error(`Error scraping field ${field.name}:`, error);
-      data[field.name] = null;
+  for (const [name, profile] of Object.entries(window.CollectorProfiles)) {
+    if (profile.isApplicable && profile.isApplicable()) {
+      availableProfiles.push(name);
     }
+  }
+
+  return availableProfiles;
+}
+
+// プロファイルを使用してスクレイピングを実行
+async function runProfileScrape(profileName) {
+  const profile = window.CollectorProfiles[profileName];
+
+  if (!profile) {
+    throw new Error(`Profile not found: ${profileName}`);
+  }
+
+  if (!profile.isApplicable()) {
+    throw new Error(`Profile is not applicable to this page: ${profileName}`);
+  }
+
+  // プロファイルのscrape関数を実行
+  const result = await profile.scrape();
+
+  if (!result || !result.identifier) {
+    throw new Error('Scrape returned invalid data');
   }
 
   // サーバーに送信
   const response = await chrome.runtime.sendMessage({
-    type: 'SCRAPE_DATA',
-    data: data
+    type: 'SEND_COLLECTED_DATA',
+    data: {
+      identifier: result.identifier,
+      data: result.data,
+      format: result.format || 'raw',
+      profile: profileName
+    }
   });
 
   if (!response.success) {
     throw new Error(response.error);
   }
 
-  return data;
-}
-
-// 要素から値を抽出
-function extractValue(element, field) {
-  switch (field.extractType) {
-    case 'text':
-      return element.textContent?.trim() || '';
-    case 'html':
-      return element.innerHTML;
-    case 'attribute':
-      return element.getAttribute(field.attribute) || '';
-    case 'href':
-      return element.href || element.getAttribute('href') || '';
-    case 'src':
-      return element.src || element.getAttribute('src') || '';
-    default:
-      return element.textContent?.trim() || '';
-  }
+  return result;
 }

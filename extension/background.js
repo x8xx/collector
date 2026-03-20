@@ -1,6 +1,6 @@
 // Collector - Background Service Worker
 
-const DEFAULT_SERVER_URL = 'http://localhost:3000/api/collect';
+const DEFAULT_SERVER_URL = 'http://localhost:3000/api/v1/collector';
 const DEFAULT_BASE_URL = 'http://localhost:3000';
 
 // Health Check設定
@@ -51,6 +51,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'GET_SERVER_HEALTH') {
     sendResponse({ success: true, healthy: isServerHealthy });
+    return true;
+  }
+
+  if (message.type === 'SEND_COLLECTED_DATA') {
+    sendCollectedData(message.data)
+      .then(result => sendResponse({ success: true, result }))
+      .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
   }
 });
@@ -110,6 +117,26 @@ async function saveProfile(domain, profile) {
   const { profiles } = await chrome.storage.local.get('profiles');
   profiles[domain] = profile;
   await chrome.storage.local.set({ profiles });
+}
+
+// 収集データをサーバーに送信
+async function sendCollectedData(data) {
+  const { serverUrl } = await chrome.storage.local.get('serverUrl');
+  const url = serverUrl || DEFAULT_SERVER_URL;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(data)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Server responded with ${response.status}`);
+  }
+
+  return await response.json();
 }
 
 // Health Check開始

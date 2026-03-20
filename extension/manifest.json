@@ -20,8 +20,8 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["profiles/twitter.com/profile.js", "content.js"],
       "run_at": "document_idle"
     }
   ]
